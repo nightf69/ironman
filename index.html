@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Gerfaut</title>
+<meta name="claude:search" content="Gerfaut, jeu d'action en 3D dans le navigateur. Le joueur pilote une armure volante dans une ville inspirée de New York et donne des ordres à la voix à Octave, son intelligence de bord : lancer des missiles, lever le bouclier, monter, descendre. Cinq vagues de monstres, un boss et du hard rock original composé par le code.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0c2226">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230f3a40'/><path d='M10 5v10a6 6 0 0 0 12 0V5h-4v10a2 2 0 0 1-4 0V5z' fill='%23efe6d2'/><path d='M14.5 20h3v8h-3z' fill='%23c8743a'/></svg>">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head>
+<body data-ecran="chargement">
+<canvas id="scene" aria-label="La ville en 3D"></canvas>
+<canvas id="vise" aria-hidden="true"></canvas>
+
+<div id="hud" aria-hidden="true">
+  <div id="cadran"><canvas id="ondes" width="920" height="84"></canvas></div>
+  <div id="objectif"><b id="o-titre"></b><span id="o-texte"></span></div>
+  <div id="score"><b id="s-points">0</b><span id="s-combo"></span></div>
+  <div id="boss"><b id="b-nom"></b><i><u id="b-barre"></u></i></div>
+  <div id="ampli">
+    <div class="vu" id="v-coque"><b>Coque</b><i></i><em></em></div>
+    <div class="vu" id="v-energie"><b>Énergie</b><i></i></div>
+  </div>
+  <div id="armes">
+    <div class="arme"><b>Missiles</b><div id="a-missiles"></div><kbd>clic droit</kbd></div>
+    <div class="arme"><b>Larsen</b><div class="bouton-gain" id="a-larsen"><i></i></div><kbd>E</kbd></div>
+    <div class="arme"><b>Réparation</b><div id="a-trousses"></div><kbd>F</kbd></div>
+  </div>
+  <div id="annonce"><b></b><span></span></div>
+</div>
+
+<div id="octave" aria-live="polite">
+  <p id="oc-texte"></p>
+  <div id="oc-micro"><i></i><span id="oc-etat"></span><span id="oc-entendu"></span></div>
+  <form id="oc-ecrit" autocomplete="off"><input id="oc-champ" maxlength="80" aria-label="Écris un ordre à Octave" placeholder="Écris un ordre, puis Entrée"></form>
+</div>
+
+<div id="tactile">
+  <div id="manche"><i></i></div>
+  <button data-b="tir" class="gros">Feu</button><button data-b="missile">Missiles</button><button data-b="larsen">Larsen</button><button data-b="bouclier">Bouclier</button><button data-b="esquive">Esquive</button><button data-b="repare">Réparer</button>
+  <button data-b="haut">Haut</button><button data-b="bas">Bas</button><button data-b="rapide">Gaz</button><button data-b="micro">Micro</button><button id="t-pause">Pause</button>
+</div>
+
+<section id="chargement" class="ecran"><h1 class="logo">Gerfaut</h1><div class="barre" role="progressbar" aria-label="Chargement"><i id="ch-barre"></i></div><p id="ch-texte">On monte la ville</p></section>
+
+<section id="titre" class="ecran">
+  <div class="colonne">
+    <h1 class="logo">Gerfaut</h1>
+    <p class="intro">Nouvelle-Amsterdam, fin d'après-midi. L'Essaim arrive par le ciel. Tu as une armure qui marche au son, et Octave qui obéit à la voix.</p>
+    <div class="boutons"><button class="grand" id="b-jouer">Jouer</button><button class="grand second" id="b-tournee" hidden>Tournée sans fin</button><button class="lien" id="b-aide">Commandes et ordres</button></div>
+    <div class="reglages">
+      <fieldset class="choix" id="r-niveau"><legend>Difficulté</legend><label><input type="radio" name="niveau" value="facile"><span>Facile</span></label><label><input type="radio" name="niveau" value="normal" checked><span>Normal</span></label><label><input type="radio" name="niveau" value="dur"><span>Dur</span></label></fieldset>
+      <fieldset class="choix" id="r-micro"><legend>Ordres à la voix</legend><label><input type="radio" name="micro" value="oui" checked><span>Micro ouvert</span></label><label><input type="radio" name="micro" value="non"><span>Sans micro</span></label></fieldset>
+      <fieldset class="choix" id="r-balance" hidden><legend>Balance (prise en main)</legend><label><input type="radio" name="balance" value="oui"><span>La refaire</span></label><label><input type="radio" name="balance" value="non" checked><span>La passer</span></label></fieldset>
+      <fieldset class="choix" id="r-qualite"><legend>Image</legend><label><input type="radio" name="qualite" value="basse"><span>Légère</span></label><label><input type="radio" name="qualite" value="moyenne"><span>Moyenne</span></label><label><input type="radio" name="qualite" value="haute"><span>Haute</span></label></fieldset>
+    </div>
+    <p class="note" id="t-note"></p>
+  </div>
+</section>
+
+<section id="aide" class="ecran voile">
+  <div class="panneau">
+    <h2>Commandes et ordres</h2>
+    <div class="deux">
+      <div>
+        <h3>Clavier et souris</h3>
+        <dl class="touches">
+          <div><dt><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>se déplacer</dd></div><div><dt><kbd>Espace</kbd></dt><dd>décoller, monter</dd></div><div><dt><kbd>C</kbd></dt><dd>descendre, se poser</dd></div><div><dt><kbd>Maj</kbd></dt><dd>vol rapide</dd></div>
+          <div><dt><kbd>clic</kbd></dt><dd>canons</dd></div><div><dt><kbd>clic droit</kbd></dt><dd>garder pour verrouiller, relâcher pour lancer les missiles</dd></div><div><dt><kbd>E</kbd></dt><dd>Larsen, l'onde de choc</dd></div><div><dt><kbd>R</kbd></dt><dd>bouclier (il renvoie les tirs)</dd></div>
+          <div><dt><kbd>A</kbd></dt><dd>esquive</dd></div><div><dt><kbd>Tab</kbd></dt><dd>suivre une cible</dd></div><div><dt><kbd>F</kbd></dt><dd>réparer</dd></div><div><dt><kbd>V</kbd></dt><dd>ouvrir ou couper le micro</dd></div><div><dt><kbd>T</kbd></dt><dd>écrire un ordre</dd></div><div><dt><kbd>M</kbd> <kbd>N</kbd></dt><dd>morceau suivant, silence</dd></div><div><dt><kbd>Échap</kbd></dt><dd>pause</dd></div>
+        </dl>
+        <p class="note">Une manette branchée marche aussi. Sur un téléphone, les boutons sont à l'écran.</p>
+      </div>
+      <div>
+        <h3>Ce que tu peux dire à Octave</h3>
+        <p class="dits"><q>Lance les missiles</q> <q>Trois missiles sur les frelons</q> <q>Feu</q> <q>Cessez le feu</q> <q>Larsen</q></p>
+        <p class="dits"><q>Bouclier</q> <q>Baisse le bouclier</q> <q>Esquive</q> <q>Répare-moi</q></p>
+        <p class="dits"><q>Décolle</q> <q>Monte</q> <q>Descends</q> <q>Avance</q> <q>Recule</q> <q>À gauche</q> <q>Décale à droite</q> <q>Demi-tour</q> <q>Plein gaz</q> <q>Stop</q> <q>Atterris</q> <q>Rentre à l'atelier</q> <q>Va sur la place</q></p>
+        <p class="dits"><q>Verrouille le bourdon</q> <q>Cible suivante</q> <q>Pilote automatique</q> <q>Je reprends les commandes</q></p>
+        <p class="dits"><q>Rapport</q> <q>Musique suivante</q> <q>Monte le son</q> <q>Coupe la musique</q> <q>Pause</q></p>
+        <p>Pas besoin de dire son nom avant. Tu peux enchaîner : « monte et lance six missiles ».</p>
+        <p class="note">La voix demande Chrome, Edge ou Safari et un micro. C'est le navigateur qui transcrit : Chrome et Edge envoient le son à leur propre service. Sans micro, la touche T sert à écrire les mêmes ordres.</p>
+      </div>
+    </div>
+    <button class="grand" data-retour>Compris</button>
+  </div>
+</section>
+
+<section id="pause" class="ecran voile"><div class="panneau court"><h2>Pause</h2><div class="boutons"><button class="grand" id="b-reprendre">Reprendre</button><button class="lien" id="b-aide2">Commandes et ordres</button><button class="lien" id="b-titre">Revenir au titre</button></div>
+  <div class="glissieres"><label>Musique <input type="range" id="g-mus" min="0" max="100"></label><label>Bruitages <input type="range" id="g-fx" min="0" max="100"></label><label>Souris <input type="range" id="g-souris" min="30" max="220"></label><label class="case"><input type="checkbox" id="g-inverse"> Inverser le haut et le bas</label><label class="case"><input type="checkbox" id="g-octave"> Octave parle à voix haute</label></div></div></section>
+
+<section id="choix" class="ecran voile"><div class="panneau"><h2 id="c-titre">Entre deux morceaux</h2><p id="c-texte">Octave a le temps de monter une pièce. Appuie sur 1, 2 ou 3, ou dis son nom.</p><div class="cartes" id="c-cartes"></div></div></section>
+
+<section id="fin" class="ecran voile"><div class="panneau court"><h2 id="f-titre"></h2><p id="f-texte"></p><dl class="bilan" id="f-bilan"></dl><div class="boutons"><button class="grand" id="b-encore"></button><button class="lien" id="b-fintitre">Revenir au titre</button></div></div></section>
+
+<noscript><p class="ecran" style="opacity:1">Ce jeu a besoin de JavaScript.</p></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
