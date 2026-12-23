@@ -4,10 +4,14 @@ import * as THREE from 'three';
 export const SOLEIL = new THREE.Vector3(-0.9, 0.36, 0.34).normalize();
 const glVec = (v) => `vec3(${v.x.toFixed(4)}, ${v.y.toFixed(4)}, ${v.z.toFixed(4)})`;
 
+// Une valeur invalide (0/0, puissance d'un négatif) gagne tout l'écran par le halo et toute la ville par les reflets. Les compilateurs des cartes graphiques
+// suppriment les tests du genre « !(x < 1e4) » : on regarde donc les bits du nombre, qu'ils ne peuvent pas ignorer.
+export const FINI = '\n#ifndef FINI\n#define FINI\n vec3 fini(vec3 c, float m){ return clamp(mix(c, vec3(0.), equal(floatBitsToUint(c) & uvec3(0x7f800000u), uvec3(0x7f800000u))), 0., m); }\n#endif\n';
+
 // La brume prend la couleur du soleil quand on regarde vers lui, et s'épaissit près de l'eau.
 THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\n varying float vFogDepth; varying vec3 vFogDir;\n#endif';
 THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n vFogDepth = length(mvPosition.xyz); vFogDir = transpose(mat3(viewMatrix)) * mvPosition.xyz;\n#endif';
-THREE.ShaderChunk.fog_pars_fragment = '#ifdef USE_FOG\n uniform vec3 fogColor; varying float vFogDepth; varying vec3 vFogDir;\n #ifdef FOG_EXP2\n uniform float fogDensity;\n #else\n uniform float fogNear; uniform float fogFar;\n #endif\n#endif';
+THREE.ShaderChunk.fog_pars_fragment = '#ifdef USE_FOG\n uniform vec3 fogColor; varying float vFogDepth; varying vec3 vFogDir;\n #ifdef FOG_EXP2\n uniform float fogDensity;\n #else\n uniform float fogNear; uniform float fogFar;\n #endif\n#endif' + FINI;
 THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
   {
     vec3 fd = normalize(vFogDir + vec3(0., 1e-5, 0.)); float prof = max(vFogDepth, 0.);
@@ -20,9 +24,9 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
   }
 #endif
   // Sur une arête très fine, l'anticrénelage extrapole les valeurs et peut donner un pixel infini, que le halo étale à tout l'écran.
-  if (!(gl_FragColor.r + gl_FragColor.g + gl_FragColor.b < 1e4)) gl_FragColor.rgb = vec3(0.); gl_FragColor.rgb = clamp(gl_FragColor.rgb, 0., 24.);`;
+  gl_FragColor.rgb = fini(gl_FragColor.rgb, 24.);`;
 
-const CIEL_FRAG = `
+const CIEL_FRAG = `${FINI}
   varying vec3 vDir; uniform float uT, uMenace, uEnv; uniform vec3 uFog;
   float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float n21(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*f*(f*(f*6.-15.)+10.); return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
@@ -32,7 +36,7 @@ const CIEL_FRAG = `
     float h = max(d.y, 0.), s = max(dot(d, S), 0.);
     vec3 zen = vec3(.075, .17, .38), mid = vec3(.36, .42, .52), hor = vec3(1.05, .62, .34);
     vec3 c = mix(mid, zen, smoothstep(.08, .75, h));
-    float vers = .35 + .65 * pow(.5 + .5 * dot(normalize(d.xz + 1e-4), normalize(S.xz)), 1.6);
+    float vers = .35 + .65 * pow(max(.5 + .5 * dot(normalize(d.xz + 1e-4), normalize(S.xz)), 0.), 1.6);
     c = mix(c, hor, exp(-h * 7.) * vers);
     c += vec3(1., .45, .14) * (pow(s, 6.) * .28 + pow(s, 48.) * .7);
     // nuages : deux couches éclairées par en dessous
@@ -56,10 +60,10 @@ const CIEL_FRAG = `
     c += vec3(1., .72, .42) * smoothstep(.99955, .99985, dot(d, S)) * 26. * (1. - uMenace * .85) * (1. - uEnv);
     // sous l'horizon : la brume de la ville
     vec3 bas = uFog * (1. + vec3(1.15, .62, .22) * pow(s, 5.) + vec3(.35, .16, .02) * s);
-    c = mix(c, mix(bas, vec3(.10, .095, .105), uEnv * .85), smoothstep(.05, -.03, d.y));
+    c = mix(c, mix(bas, vec3(.10, .095, .105), uEnv * .85), 1. - smoothstep(-.03, .05, d.y));
     // pour les reflets : une ligne de toits au lieu d'un horizon nu
     if (uEnv > .5) { float a = atan(d.z, d.x) * 14.; float t = .10 + .17 * h21(vec2(floor(a), 3.)); c = mix(c, mix(vec3(.13, .12, .14), vec3(.5, .34, .22), step(.62, h21(floor(vec2(a * 6., d.y * 90.))))*.6+0.), (1. - smoothstep(t, t + .015, d.y)) * .8); }
-    gl_FragColor = vec4(c, 1.);
+    gl_FragColor = vec4(fini(c, 60.), 1.);
   }`;
 
 export class Ciel {
@@ -79,7 +83,10 @@ export class Ciel {
     scene.add(this.soleil, this.soleil.target);
     this.ambiance = new THREE.HemisphereLight(0x9db4e0, 0x5b4636, 0.85); scene.add(this.ambiance);
   }
+  /** Secours : si les reflets sortent noirs sur une carte, on s'en passe et on éclaire par le ciel seul. */
+  sansReflets() { this.sans = true; this.scene.environment = null; }
   refaireReflets() {
+    if (this.sans) return;
     const a = this.pmrem.fromScene(this.sEnv, 0.0, 0.1, 100); this.scene.environment = a.texture; this.scene.environmentIntensity = 0.85;
     this.cible?.dispose(); this.cible = a; this.menaceReflets = this.menace;
   }
@@ -89,7 +96,7 @@ export class Ciel {
     if (Math.abs(this.menace - this.menaceReflets) > 0.34) this.refaireReflets();
     this.scene.fog.color.copy(this.brume).lerp(this.brumeOrage, this.menace);
     this.scene.fog.density = 0.00125 + this.menace * 0.0005;
-    this.soleil.intensity = 5.2 - 3.3 * this.menace; this.ambiance.intensity = 0.85 - this.menace * 0.15;
+    this.soleil.intensity = 5.2 - 3.3 * this.menace; this.ambiance.intensity = (0.85 - this.menace * 0.15) * (this.sans ? 2.6 : 1);
     // l'ombre suit le joueur, calée sur la grille de la carte d'ombre pour ne pas scintiller
     const o = this.soleil.shadow, t = (2 * this.rayon) / o.mapSize.x, L = SOLEIL;
     const ax = new THREE.Vector3(0, 1, 0).cross(L).normalize(), ay = new THREE.Vector3().crossVectors(L, ax);

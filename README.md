@@ -78,12 +78,14 @@ Pas besoin de dire « Octave » avant. Les ordres s'enchaînent : « monte et la
 - Combat : « verrouille le bourdon », « cible suivante », « esquive », « répare-moi », « pilote automatique », « je reprends les commandes ».
 - Le reste : « rapport », « musique suivante », « monte le son », « coupe la musique », « pause », « reprends ».
 
-La reconnaissance vient du navigateur. Chrome et Edge envoient le son du micro à leur propre service de transcription ; le jeu, lui, n'enregistre rien. Firefox ne propose pas cette fonction : la touche T sert à écrire les mêmes ordres. Avec des haut-parleurs forts, la musique gêne le micro ; un casque règle le problème.
+La reconnaissance vient du navigateur. Chrome et Edge envoient le son du micro à leur propre service de transcription ; le jeu, lui, n'enregistre rien. Firefox ne propose pas cette fonction : la touche T sert à écrire les mêmes ordres. Brave et Opera affichent un micro ouvert, mais leur service ne répond pas : le jeu le dit et renvoie vers Chrome ou Edge.
+
+Sur l'écran titre, « Essayer le micro » montre le niveau du son, la liste des micros et la phrase comprise. En jeu, le point à côté de « J'écoute » grossit quand un son arrive, et la musique baisse dès que tu parles. Avec des haut-parleurs forts, un casque aide encore.
 
 ## Fichiers
 
 - `js/main.js` : écrans, boucle de jeu, ordres traduits en actions.
-- `js/voix.js` : reconnaissance, compréhension des phrases, voix d'Octave.
+- `js/voix.js`, `js/oreille.js` : reconnaissance, compréhension des phrases, voix d'Octave, choix et niveau du micro.
 - `js/joueur.js`, `js/armure.js` : vol, caméra, modèle et animation de l'armure.
 - `js/ville.js`, `js/facades.js`, `js/ciel.js` : la ville, ses matières, la lumière.
 - `js/essaim.js`, `js/betes.js`, `js/armes.js` : monstres, boss, armes.
@@ -95,6 +97,10 @@ La reconnaissance vient du navigateur. Chrome et Edge envoient le son du micro �
 - `js/fx.js`, `js/image.js`, `js/hud.js`, `js/entrees.js` : effets, rendu final, affichage, commandes.
 
 `?qualite=basse`, `moyenne` ou `haute` force la qualité d'image.
+
+## Si l'image est noire
+
+Le jeu contrôle son image au chargement, puis toutes les trois secondes en partie. S'il la trouve noire, il retire les reflets, puis le halo, puis passe en rendu simple, et le dit sur l'écran titre. Si la carte graphique décroche, il recharge la page en image légère. En bas de « Commandes et ordres », une ligne donne la carte, la qualité et l'état du micro : c'est elle qu'il faut recopier pour signaler un problème.
 
 ## Licences
 

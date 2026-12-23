@@ -39,18 +39,23 @@ export class Voix {
   choisirVoix() { const l = (this.synth?.getVoices?.() ?? []).filter((v) => /^fr/i.test(v.lang)); const note = (v) => (/fr[-_]FR/i.test(v.lang) ? 4 : 0) + (/henri|thomas|paul|nicolas|jacques|claude|remy|male|homme/i.test(v.name) ? 6 : 0) + (/natural|neural|premium|enhanced|online/i.test(v.name) ? 5 : 0) + (/google/i.test(v.name) ? 2 : 0) + (/eloquence|espeak|compact/i.test(v.name) ? -4 : 0); this.voixFr = l.sort((a, b) => note(b) - note(a))[0] ?? null; }
   _etat(e, m) { this.etat = e; this.surEtat?.(e, m); }
   /** À appeler depuis un clic ou une touche : le navigateur demande alors le micro. */
-  ecouter() {
-    if (!this.dispo) { this._etat('absent'); return; } this.active = true; if (this.r) return; const r = this.r = new this.R(); r.lang = 'fr-FR'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
-    r.onstart = () => { this.fait = new Map(); this.rate = 0; this._etat('ecoute'); }; r.onspeechstart = () => this._etat('entend'); r.onspeechend = () => this._etat('ecoute');
+  async ecouter() {
+    if (!this.dispo) { this._etat('absent'); return; } this.active = true; if (this.r || this.ouvre) return;
+    if (this.oreille?.mesurable && !this.oreille.ouverte) { this.ouvre = true; this._etat('ouvre'); const e = await this.oreille.ouvrir(); this.ouvre = false; if (e) { this.active = false; this._etat(e); return; } if (!this.active) { this.oreille.fermer(); this._etat('coupe'); return; } if (this.r) return; }
+    let avecPiste = false; const r = this.r = new this.R(); r.lang = 'fr-FR'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+    r.onstart = () => { this.fait = new Map(); this._etat('ecoute'); }; r.onspeechstart = () => this._etat('entend'); r.onspeechend = () => this._etat('ecoute');
     r.onresult = (e) => { for (let i = e.resultIndex; i < e.results.length; i++) { const q = e.results[i]; this.recu(i, q[0].transcript, q.isFinal); } };
-    r.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { this.active = false; this.dispo = e.error !== 'service-not-allowed'; this._etat('refuse'); } else if (e.error === 'audio-capture') { this.active = false; this._etat('sansmicro'); } else if (e.error === 'network') { this.rate = (this.rate ?? 0) + 1; if (this.rate > 3) { this.active = false; this._etat('reseau'); } } else if (e.error === 'language-not-supported') { this.active = false; this._etat('absent'); } };
-    r.onend = () => { this.r = null; if (this.active) setTimeout(() => this.active && this.ecouter(), 250 + (this.rate ?? 0) * 600); else if (this.etat === 'ecoute' || this.etat === 'entend') this._etat('coupe'); };
-    try { r.start(); } catch { this.r = null; this.active = false; this._etat('refuse'); }
+    r.onerror = (e) => { if (e.error !== 'no-speech' && e.error !== 'aborted') this.erreur = e.error; if (this.r === r && avecPiste && ['audio-capture', 'network', 'language-not-supported', 'service-not-allowed'].includes(e.error)) { this.oreille.sansPiste = true; return; } if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { this.active = false; this.dispo = e.error !== 'service-not-allowed'; this._etat('refuse'); } else if (e.error === 'audio-capture') { this.active = false; this._etat('sansmicro'); } else if (e.error === 'network') { this.rate = (this.rate ?? 0) + 1; if (this.rate > 2) { this.active = false; this._etat('reseau'); } } else if (e.error === 'language-not-supported') { this.active = false; this._etat('absent'); } };
+    r.onend = () => { this.r = null; if (this.active) setTimeout(() => this.active && this.ecouter(), 250 + (this.rate ?? 0) * 600); else if (['ecoute', 'entend', 'ouvre'].includes(this.etat)) this._etat('coupe'); };
+    const piste = this.oreille?.piste; // Chrome récent accepte le micro choisi ; les autres ignorent l'argument et prennent celui du système
+    try { if (piste) { try { r.start(piste); avecPiste = true; } catch { this.oreille.sansPiste = true; r.start(); } } else r.start(); } catch { this.r = null; this.active = false; this._etat('refuse'); }
   }
-  arreter() { this.active = false; try { this.r?.stop(); } catch { /* déjà arrêté */ } this._etat(this.dispo ? 'coupe' : 'absent'); }
+  /** Coupe et reprend l'écoute, par exemple avec un autre micro. */
+  relancer() { if (this.r) { try { this.r.abort(); } catch { /* onend relance */ } } else this.ecouter(); }
+  arreter() { this.active = false; this.oreille?.fermer(); try { this.r?.stop(); } catch { /* déjà arrêté */ } this._etat(this.dispo ? 'coupe' : 'absent'); }
   /** Un résultat, provisoire ou final. On agit dès que la phrase ne bouge plus, sans attendre la fin officielle. */
   recu(i, texte, final) {
-    const p = plat(texte); if (!p) return; if (this.echo(p)) return; if (this.surTexte?.(texte.trim(), final) === false) return; clearTimeout(this.td); const go = () => this.traiter(i, texte, final); if (final) go(); else this.td = setTimeout(go, 190);
+    const p = plat(texte); if (!p) return; this.erreur = ''; this.rate = 0; /* seul un mot reçu prouve que le service répond : dans Brave et Opera, il démarre puis lâche */ this.oreille?.texte(); if (this.etat === 'muet') this._etat('ecoute'); if (this.echo(p)) return; if (this.surTexte?.(texte.trim(), final) === false) return; clearTimeout(this.td); const go = () => this.traiter(i, texte, final); if (final) go(); else this.td = setTimeout(go, 190);
   }
   /** Le micro entend aussi Octave : ses propres mots ne sont pas des ordres. */
   echo(p) { const q = this.parle; if (!q || performance.now() > q.fin) return false; const m = p.split(' '), n = m.filter((w) => q.mots.has(w)).length; return n / m.length >= 0.7; }

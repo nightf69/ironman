@@ -56,11 +56,23 @@
     <p class="note" id="n-tel" hidden>Pour faire de ce téléphone une télécommande, ouvre cette page sur un PC et choisis « Jouer avec le téléphone ».</p>
     <div class="reglages">
       <fieldset class="choix" id="r-niveau"><legend>Difficulté</legend><label><input type="radio" name="niveau" value="facile"><span>Facile</span></label><label><input type="radio" name="niveau" value="normal" checked><span>Normal</span></label><label><input type="radio" name="niveau" value="dur"><span>Dur</span></label></fieldset>
-      <fieldset class="choix" id="r-micro"><legend>Ordres à la voix</legend><label><input type="radio" name="micro" value="oui" checked><span>Micro ouvert</span></label><label><input type="radio" name="micro" value="non"><span>Sans micro</span></label></fieldset>
+      <fieldset class="choix" id="r-micro"><legend>Ordres à la voix</legend><label><input type="radio" name="micro" value="oui" checked><span>Micro ouvert</span></label><label><input type="radio" name="micro" value="non"><span>Sans micro</span></label><button class="lien petit" id="b-essai">Essayer le micro</button></fieldset>
       <fieldset class="choix" id="r-balance" hidden><legend>Balance (prise en main)</legend><label><input type="radio" name="balance" value="oui"><span>La refaire</span></label><label><input type="radio" name="balance" value="non" checked><span>La passer</span></label></fieldset>
       <fieldset class="choix" id="r-qualite"><legend>Image</legend><label><input type="radio" name="qualite" value="basse"><span>Légère</span></label><label><input type="radio" name="qualite" value="moyenne"><span>Moyenne</span></label><label><input type="radio" name="qualite" value="haute"><span>Haute</span></label></fieldset>
     </div>
     <p class="note" id="t-note"></p>
+  </div>
+</section>
+
+<section id="essai" class="ecran voile">
+  <div class="panneau">
+    <h2>Essayer le micro</h2>
+    <p>Dis « lance les missiles ». La barre doit bouger quand tu parles.</p>
+    <label class="choisir" id="e-choix" hidden>Micro <select id="e-micro"></select></label>
+    <div class="barre"><i id="e-niveau"></i></div>
+    <p id="e-texte" aria-live="polite"></p>
+    <p id="e-verdict" role="status">Ouverture du micro</p>
+    <button class="lien" data-titre>Retour</button>
   </div>
 </section>
 
@@ -111,6 +123,7 @@
         <p class="dits"><q>Rapport</q> <q>Musique suivante</q> <q>Monte le son</q> <q>Coupe la musique</q> <q>Pause</q></p>
         <p>Pas besoin de dire son nom avant. Tu peux enchaîner : « monte et lance six missiles ».</p>
         <p class="note">La voix demande Chrome, Edge ou Safari et un micro. C'est le navigateur qui transcrit : Chrome et Edge envoient le son à leur propre service. Sans micro, la touche T sert à écrire les mêmes ordres.</p>
+        <p class="note" id="a-bilan"></p>
       </div>
     </div>
     <button class="grand" data-retour>Compris</button>
