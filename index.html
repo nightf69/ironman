@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Gerfaut</title>
-<meta name="claude:search" content="Gerfaut, jeu d'action en 3D dans le navigateur. Le joueur pilote une armure volante dans une ville inspirée de New York et donne des ordres à la voix à Octave, son intelligence de bord : lancer des missiles, lever le bouclier, monter, descendre. Cinq vagues de monstres, un boss et du hard rock original composé par le code.">
+<meta name="claude:search" content="Gerfaut, jeu d'action en 3D dans le navigateur. Le joueur pilote une armure volante dans une ville inspirée de New York et donne des ordres à la voix à Octave, son intelligence de bord : lancer des missiles, lever le bouclier, monter, descendre. Le téléphone peut servir de télécommande : il filme le joueur ou se tient en main. Cinq vagues de monstres, un boss et du hard rock original composé par le code.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#0c2226">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230f3a40'/><path d='M10 5v10a6 6 0 0 0 12 0V5h-4v10a2 2 0 0 1-4 0V5z' fill='%23efe6d2'/><path d='M14.5 20h3v8h-3z' fill='%23c8743a'/></svg>">
@@ -24,11 +24,13 @@
     <div class="vu" id="v-energie"><b>Énergie</b><i></i></div>
   </div>
   <div id="armes">
-    <div class="arme"><b>Missiles</b><div id="a-missiles"></div><kbd>clic droit</kbd></div>
-    <div class="arme"><b>Larsen</b><div class="bouton-gain" id="a-larsen"><i></i></div><kbd>E</kbd></div>
-    <div class="arme"><b>Réparation</b><div id="a-trousses"></div><kbd>F</kbd></div>
+    <div class="arme"><b>Missiles</b><div id="a-missiles"></div><kbd id="k-mis">clic droit</kbd></div>
+    <div class="arme"><b>Larsen</b><div class="bouton-gain" id="a-larsen"><i></i></div><kbd id="k-lar">E</kbd></div>
+    <div class="arme"><b>Réparation</b><div id="a-trousses"></div><kbd id="k-rep">F</kbd></div>
   </div>
   <div id="annonce"><b></b><span></span></div>
+  <div id="miroir"><canvas id="pip" width="256" height="192"></canvas><span id="pip-geste"></span></div>
+  <p id="alerte"></p>
 </div>
 
 <div id="octave" aria-live="polite">
@@ -49,7 +51,9 @@
   <div class="colonne">
     <h1 class="logo">Gerfaut</h1>
     <p class="intro">Nouvelle-Amsterdam, fin d'après-midi. L'Essaim arrive par le ciel. Tu as une armure qui marche au son, et Octave qui obéit à la voix.</p>
-    <div class="boutons"><button class="grand" id="b-jouer">Jouer</button><button class="grand second" id="b-tournee" hidden>Tournée sans fin</button><button class="lien" id="b-aide">Commandes et ordres</button></div>
+    <div class="boutons"><button class="grand" id="b-tel">Jouer avec le téléphone</button><button class="grand second" id="b-cam">Avec la caméra du PC</button><button class="grand second" id="b-tournee" hidden>Tournée sans fin</button></div>
+    <div class="boutons rang"><button class="lien" id="b-jouer">Jouer au clavier</button><button class="lien" id="b-aide">Commandes et ordres</button></div>
+    <p class="note" id="n-tel" hidden>Pour faire de ce téléphone une télécommande, ouvre cette page sur un PC et choisis « Jouer avec le téléphone ».</p>
     <div class="reglages">
       <fieldset class="choix" id="r-niveau"><legend>Difficulté</legend><label><input type="radio" name="niveau" value="facile"><span>Facile</span></label><label><input type="radio" name="niveau" value="normal" checked><span>Normal</span></label><label><input type="radio" name="niveau" value="dur"><span>Dur</span></label></fieldset>
       <fieldset class="choix" id="r-micro"><legend>Ordres à la voix</legend><label><input type="radio" name="micro" value="oui" checked><span>Micro ouvert</span></label><label><input type="radio" name="micro" value="non"><span>Sans micro</span></label></fieldset>
@@ -60,11 +64,36 @@
   </div>
 </section>
 
+<section id="telephone" class="ecran voile">
+  <div class="panneau relier">
+    <div><h2>Relie ton téléphone</h2>
+      <p>Scanne ce code avec l'appareil photo. Le téléphone te propose ensuite de te filmer, posé face à toi, ou de rester dans ta main.</p>
+      <p class="code">Code <b id="tel-code">·····</b></p>
+      <p id="tel-etat" role="status">Ouverture de la liaison</p>
+      <button class="lien" data-titre>Retour</button></div>
+    <div id="tel-qr" aria-label="Code à scanner"></div>
+  </div>
+</section>
+
+<section id="reperes" class="ecran voile">
+  <div class="panneau relier">
+    <div><p id="rep-etape"></p><h2 id="rep-titre" aria-live="polite">Place-toi devant la caméra</h2><p id="rep-aide"></p><div class="barre"><i id="rep-barre"></i></div><div id="rep-pas"></div>
+      <div class="boutons rang"><button class="lien" id="rep-passer" hidden>Passer au jeu</button><button class="lien" data-titre>Retour</button></div></div>
+    <div><canvas id="rep-vue" width="640" height="480"></canvas><p id="rep-info" class="note"></p></div>
+  </div>
+</section>
+
 <section id="aide" class="ecran voile">
   <div class="panneau">
     <h2>Commandes et ordres</h2>
     <div class="deux">
       <div>
+        <h3>Avec tes mouvements</h3>
+        <dl class="touches gestes">
+          <div><dt>Bras écartés</dt><dd>avancer ; à l'horizontale, plein gaz</dd></div><div><dt>Buste penché</dt><dd>tourner (en tirant : se décaler)</dd></div><div><dt>Bras levés</dt><dd>décoller, monter</dd></div><div><dt>Genoux pliés</dt><dd>descendre</dd></div>
+          <div><dt>Une main tendue</dt><dd>canon, avec visée automatique ; pousse la main sur le côté pour changer de cible</dd></div><div><dt>Deux mains tendues</dt><dd>verrouiller, puis ramener les mains pour lancer les missiles</dd></div><div><dt>Poings au visage</dt><dd>bouclier</dd></div><div><dt>Taper des mains</dt><dd>Larsen</dd></div><div><dt>Pas de côté vif</dt><dd>esquive</dd></div><div><dt>Main sur le cœur</dt><dd>réparer</dd></div>
+        </dl>
+        <p class="note">Mets-toi à deux ou trois mètres de la caméra, visible de la tête aux hanches, avec la lumière devant toi. L'image reste sur l'appareil qui filme.</p>
         <h3>Clavier et souris</h3>
         <dl class="touches">
           <div><dt><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>se déplacer</dd></div><div><dt><kbd>Espace</kbd></dt><dd>décoller, monter</dd></div><div><dt><kbd>C</kbd></dt><dd>descendre, se poser</dd></div><div><dt><kbd>Maj</kbd></dt><dd>vol rapide</dd></div>
@@ -96,6 +125,8 @@
 <section id="fin" class="ecran voile"><div class="panneau court"><h2 id="f-titre"></h2><p id="f-texte"></p><dl class="bilan" id="f-bilan"></dl><div class="boutons"><button class="grand" id="b-encore"></button><button class="lien" id="b-fintitre">Revenir au titre</button></div></div></section>
 
 <noscript><p class="ecran" style="opacity:1">Ce jeu a besoin de JavaScript.</p></noscript>
+<video id="video" playsinline muted aria-hidden="true" style="position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none"></video>
+<script src="vendor/peerjs.min.js" defer></script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

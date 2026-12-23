@@ -44,7 +44,7 @@ export class Joueur {
     const R = REGLAGE; this.t = (this.t ?? 0) + dt; this.invul = Math.max(0, this.invul - dt); this.larsenT = Math.max(0, this.larsenT - dt); this.choc = Math.max(0, this.choc - dt * 1.9); this.poseT -= dt; if (this.poseT <= 0) this.pose = null; this.attenteRegen -= dt;
     if (!this.mort) {
       this.yaw -= (e.sdx * 0.0022 + e.cx * 2.9 * dt); this.pitch = borne(this.pitch - (e.sdy * 0.002 + e.cy * 2.1 * dt) * (this.inverse ? -1 : 1), -1.35, 1.35); this.piloter(e, dt, menace);
-      if (this.cible && (this.cible.mort || this.cible.p.distanceTo(this.centre) > 320)) this.cible = null; if (this.cible && !this.auto) this.viser(this.cible.p, dt, Math.abs(e.sdx) + Math.abs(e.sdy) > 6 ? 0.6 : 4.5);
+      if (this.cible && (this.cible.mort || this.cible.p.distanceTo(this.centre) > 320)) this.cible = null; if (this.cible && !this.auto) this.viser(this.cible.point(this.centre), dt, Math.abs(e.sdx) + Math.abs(e.sdy) > 6 ? 0.6 : 4.5);
     } else { e = { av: 0, dr: 0 }; }
     // énergie et bouclier
     const veut = (e.bouclier || this.bouclierVoix) && !this.mort; if (veut && !this.bouclier && this.energie > 12) { this.bouclier = true; this.son.bouclier(true); } if (this.bouclier && (!veut || this.energie <= 0)) { this.bouclier = false; this.bouclierVoix = false; this.son.bouclier(false); }

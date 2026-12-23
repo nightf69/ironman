@@ -15,6 +15,8 @@ class Bete {
     const B = BETES[type]; Object.assign(this, { type, p: p.clone(), v: V(), pv: B.pv * (type === 'bourdon' ? 1 : E.durete), pvMax: B.pv * (type === 'bourdon' ? 1 : E.durete), rayon: B.rayon, nom: B.nom, mort: false, t: rnd(10), att: rnd(1.5, 4), etat: 'rode', te: 0, etourdi: 0, sol: type === 'rampant', cap: rnd(6.28), graine: rnd(100), alerte: 0 });
     this.f = fabrique(type); this.f.g.position.copy(p); E.scene.add(this.f.g); if (type === 'rampant') { this.n = V(0, 1, 0); this.haut = V(0, 1, 0); } if (type === 'raie') { this.angleR = rnd(6.28); this.alt = rnd(70, 110); } if (type === 'bourdon') { this.sacs = this.f.os.sacs.map(() => 260); this.phase = 1; this.f.os.battant.visible = true; }
   }
+  /** Où viser : le sac encore vivant le plus proche pour le boss, le corps pour les autres. */
+  point(o) { if (this.type !== 'bourdon') return this.p; let m = null, d = 1e9; for (const z of this.zones()) { if (z[2] < 1) continue; const k = z[0].distanceTo(o) - (z[3] === this.vise ? 4 : 0); if (k < d) { d = k; m = z; } } this.vise = m?.[3]; return m ? m[0] : this.p; }
   /** Points vulnérables : [position, rayon, multiplicateur, indice de sac]. */
   zones() {
     if (this.type === 'bourdon') {
